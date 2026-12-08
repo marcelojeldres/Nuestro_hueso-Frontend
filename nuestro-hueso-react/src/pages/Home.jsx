@@ -89,12 +89,12 @@ export default function Home({ onAgregar }) {
             poster="/img/bienvenida.png"
             aria-label="Video de presentación de Nuestro Hueso"
           >
-            <source src="https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4" type="video/mp4" />
+            <source src="/video/videoPresentacion.mp4" type="video/mp4" />
             Tu navegador no soporta el elemento de video HTML5.
           </video>
         </div>
         <p className="small text-muted mt-2">
-          Video de demostración HTML5. Reemplaza el archivo por un video propio del emprendimiento antes de la entrega.
+          Video de demostración HTML5.
         </p>
       </section>
     </div>
