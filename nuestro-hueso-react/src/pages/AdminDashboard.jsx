@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { dataService } from '../data/dataService';
+import { validarFormularioProducto } from '../utils/validaciones';
 
 export default function AdminDashboard() {
   const [adminUser, setAdminUser] = useState(null);
@@ -15,6 +16,7 @@ export default function AdminDashboard() {
   const [nuevoPrecio, setNuevoPrecio] = useState('');
   const [nuevoStock, setNuevoStock] = useState('10');
   const [nuevaCategoria, setNuevaCategoria] = useState('Gatos');
+  const [erroresProducto, setErroresProducto] = useState({});
   const [mensajeEstado, setMensajeEstado] = useState('');
   const [errorAccion, setErrorAccion] = useState('');
   const [actualizandoBoletaId, setActualizandoBoletaId] = useState(null);
@@ -30,7 +32,7 @@ export default function AdminDashboard() {
     }
   }, []);
 
-  const cargarDatosAdmin = async () => {
+  async function cargarDatosAdmin() {
     setErrorAccion('');
     try {
       const listaProd = await dataService.sincronizarProductos();
@@ -45,11 +47,17 @@ export default function AdminDashboard() {
     } catch {
       setOrdenes(dataService.getOrdenes());
     }
-  };
+  }
 
   const handleLogin = async (e) => {
     e.preventDefault();
     setErrorLogin('');
+
+    if (!email.trim() || !password) {
+      setErrorLogin('Ingresa tu correo y contraseña.');
+      return;
+    }
+
     setCargandoLogin(true);
 
     const res = await dataService.loginApi(email, password);
@@ -77,7 +85,17 @@ export default function AdminDashboard() {
     e.preventDefault();
     setMensajeEstado('');
     setErrorAccion('');
-    if (!nuevoNombre.trim() || !nuevoPrecio) return;
+
+    const errores = validarFormularioProducto({
+      nombre: nuevoNombre,
+      precio: nuevoPrecio,
+      stock: nuevoStock
+    });
+    setErroresProducto(errores);
+    if (Object.keys(errores).length > 0) {
+      setErrorAccion('Revisa los datos del producto antes de guardarlo.');
+      return;
+    }
 
     try {
       await dataService.crearProducto({
@@ -92,6 +110,7 @@ export default function AdminDashboard() {
       setNuevoNombre('');
       setNuevoPrecio('');
       setNuevoStock('10');
+      setErroresProducto({});
       setMensajeEstado('Producto guardado en ms-productos.');
       await cargarDatosAdmin();
     } catch (err) {
@@ -149,11 +168,14 @@ export default function AdminDashboard() {
 
           {errorLogin && <div className="alert alert-danger py-2 small">{errorLogin}</div>}
 
-          <form onSubmit={handleLogin}>
+          <form onSubmit={handleLogin} noValidate>
             <div className="mb-3">
-              <label className="form-label fw-bold">Correo Electrónico</label>
+              <label htmlFor="admin-correo" className="form-label fw-bold">Correo Electrónico</label>
               <input
+                id="admin-correo"
+                name="correo"
                 type="email"
+                autoComplete="email"
                 className="form-control"
                 placeholder="admin@levelup.cl"
                 value={email}
@@ -162,9 +184,12 @@ export default function AdminDashboard() {
               />
             </div>
             <div className="mb-3">
-              <label className="form-label fw-bold">Contraseña</label>
+              <label htmlFor="admin-password" className="form-label fw-bold">Contraseña</label>
               <input
+                id="admin-password"
+                name="password"
                 type="password"
+                autoComplete="current-password"
                 className="form-control"
                 placeholder="••••••••"
                 value={password}
@@ -223,19 +248,31 @@ export default function AdminDashboard() {
 
       <div className="card p-3 shadow-sm mb-4">
         <h5 className="fw-bold">Añadir Nuevo Producto al Inventario</h5>
-        <form onSubmit={handleCrear} className="row g-2 mt-1">
-          <div className="col-md-4">
+        <form onSubmit={handleCrear} className="row g-2 mt-1 align-items-end" noValidate>
+          <div className="col-12 col-md-4">
+            <label htmlFor="producto-nombre" className="form-label small mb-0">Nombre *</label>
             <input
+              id="producto-nombre"
+              name="nombre"
               type="text"
-              className="form-control"
+              autoComplete="off"
+              className={`form-control ${erroresProducto.nombre ? 'is-invalid' : ''}`}
               placeholder="Nombre del producto"
               value={nuevoNombre}
-              onChange={e => setNuevoNombre(e.target.value)}
+              onChange={e => {
+                setNuevoNombre(e.target.value);
+                setErroresProducto(prev => ({ ...prev, nombre: '' }));
+              }}
+              aria-invalid={Boolean(erroresProducto.nombre)}
               required
             />
+            {erroresProducto.nombre && <div className="invalid-feedback">{erroresProducto.nombre}</div>}
           </div>
-          <div className="col-md-3">
+          <div className="col-6 col-md-2">
+            <label htmlFor="producto-categoria" className="form-label small mb-0">Categoría</label>
             <select
+              id="producto-categoria"
+              name="categoria"
               className="form-select"
               value={nuevaCategoria}
               onChange={e => setNuevaCategoria(e.target.value)}
@@ -244,28 +281,45 @@ export default function AdminDashboard() {
               <option value="Perros">Perros</option>
             </select>
           </div>
-          <div className="col-md-2">
+          <div className="col-6 col-md-2">
+            <label htmlFor="producto-precio" className="form-label small mb-0">Precio (CLP) *</label>
             <input
+              id="producto-precio"
+              name="precio"
               type="number"
-              className="form-control"
-              placeholder="Precio (CLP)"
-              value={nuevoPrecio}
-              onChange={e => setNuevoPrecio(e.target.value)}
-              required
-            />
-          </div>
-          <div className="col-md-1">
-            <input
-              type="number"
-              className="form-control"
-              placeholder="Stock"
               min="1"
-              value={nuevoStock}
-              onChange={e => setNuevoStock(e.target.value)}
+              className={`form-control ${erroresProducto.precio ? 'is-invalid' : ''}`}
+              placeholder="Precio"
+              value={nuevoPrecio}
+              onChange={e => {
+                setNuevoPrecio(e.target.value);
+                setErroresProducto(prev => ({ ...prev, precio: '' }));
+              }}
+              aria-invalid={Boolean(erroresProducto.precio)}
               required
             />
+            {erroresProducto.precio && <div className="invalid-feedback">{erroresProducto.precio}</div>}
           </div>
-          <div className="col-md-2">
+          <div className="col-6 col-md-1">
+            <label htmlFor="producto-stock" className="form-label small mb-0">Stock *</label>
+            <input
+              id="producto-stock"
+              name="stock"
+              type="number"
+              min="0"
+              className={`form-control ${erroresProducto.stock ? 'is-invalid' : ''}`}
+              placeholder="Stock"
+              value={nuevoStock}
+              onChange={e => {
+                setNuevoStock(e.target.value);
+                setErroresProducto(prev => ({ ...prev, stock: '' }));
+              }}
+              aria-invalid={Boolean(erroresProducto.stock)}
+              required
+            />
+            {erroresProducto.stock && <div className="invalid-feedback">{erroresProducto.stock}</div>}
+          </div>
+          <div className="col-6 col-md-3">
             <button type="submit" className="btn btn-success w-100">+ Guardar</button>
           </div>
         </form>

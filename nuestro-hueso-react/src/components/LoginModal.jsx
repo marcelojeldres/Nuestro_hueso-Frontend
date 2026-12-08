@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { dataService } from '../data/dataService';
+import { esCorreoValido, validarPassword } from '../utils/validaciones';
 
 export default function LoginModal({ onLoginExitoso, onCancelar }) {
   const [correo, setCorreo] = useState('');
@@ -12,33 +13,26 @@ export default function LoginModal({ onLoginExitoso, onCancelar }) {
   const handleCorreoChange = (e) => {
     const val = e.target.value;
     setCorreo(val);
-    if (!val.trim()) {
-      setErrorCorreo("El correo es obligatorio.");
-    } else if (!val.includes('@')) {
-      setErrorCorreo("Ingresa un correo electrónico válido.");
-    } else {
-      setErrorCorreo("");
-    }
+    setErrorCorreo(esCorreoValido(val) ? '' : 'Ingresa un correo electrónico válido.');
   };
 
   const handlePasswordChange = (e) => {
     const val = e.target.value;
     setPassword(val);
-    if (!val) {
-      setErrorPassword("La contraseña es obligatoria.");
-    } else if (val.length < 6) {
-      setErrorPassword("Debe tener al menos 6 caracteres.");
-    } else {
-      setErrorPassword("");
-    }
+    setErrorPassword(validarPassword(val));
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorGeneral('');
 
-    if (!correo.trim() || !password || errorCorreo || errorPassword) {
-      setErrorGeneral("Por favor completa los campos correctamente.");
+    const errorMail = esCorreoValido(correo) ? '' : 'Ingresa un correo electrónico válido.';
+    const errorPass = validarPassword(password);
+    setErrorCorreo(errorMail);
+    setErrorPassword(errorPass);
+
+    if (errorMail || errorPass) {
+      setErrorGeneral('Por favor completa los campos correctamente.');
       return;
     }
 
@@ -47,24 +41,29 @@ export default function LoginModal({ onLoginExitoso, onCancelar }) {
     setCargando(false);
 
     if (res.ok) {
-      onLoginExitoso(res.usuario);
+      onLoginExitoso?.(res.usuario);
     } else {
       setErrorGeneral(res.error);
     }
   };
 
   return (
-    <div className="login-modal-overlay" style={{
-      position: 'fixed', top: 0, left: 0, width: '100%', height: '100%',
-      backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', justifyContent: 'center',
-      alignItems: 'center', zIndex: 1000
-    }}>
-      <div style={{
-        backgroundColor: '#ffffff', borderRadius: '16px', padding: '30px',
-        maxWidth: '450px', width: '90%', border: '2px solid #b85c5c',
-        boxShadow: '0 4px 15px rgba(0,0,0,0.2)'
-      }}>
-        <h3 style={{ fontFamily: 'cursive', textAlign: 'center', color: '#d97a7a', marginBottom: '15px' }}>
+    <div className="login-modal-overlay">
+      <div
+        style={{
+          backgroundColor: '#ffffff',
+          borderRadius: '16px',
+          padding: '30px',
+          maxWidth: '450px',
+          width: '90%',
+          border: '2px solid #b85c5c',
+          boxShadow: '0 4px 15px rgba(0,0,0,0.2)'
+        }}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titulo-login"
+      >
+        <h3 id="titulo-login" style={{ textAlign: 'center', color: '#d97a7a', marginBottom: '15px' }}>
           Iniciar Sesión
         </h3>
         <p style={{ textAlign: 'center', fontSize: '13px', color: '#555', marginBottom: '20px' }}>
@@ -72,53 +71,71 @@ export default function LoginModal({ onLoginExitoso, onCancelar }) {
         </p>
 
         {errorGeneral && (
-          <div className="alert alert-danger py-2 px-3 small text-center mb-3">
+          <div className="alert alert-danger py-2 px-3 small text-center mb-3" role="alert">
             {errorGeneral}
           </div>
         )}
 
         <form onSubmit={handleSubmit} noValidate style={{ backgroundColor: '#efcccc', padding: '20px', borderRadius: '12px' }}>
-          <div style={{ marginBottom: '12px' }}>
-            <label style={{ display: 'block', fontWeight: 'bold', fontSize: '14px', marginBottom: '4px' }}>
+          <div className="mb-3">
+            <label htmlFor="login-correo" className="form-label fw-bold small mb-1">
               Correo Electrónico
             </label>
             <input
+              id="login-correo"
+              name="correo"
               type="email"
+              autoComplete="email"
+              className={`form-control ${errorCorreo ? 'is-invalid' : ''}`}
               value={correo}
               onChange={handleCorreoChange}
               placeholder="cliente@levelup.cl"
-              style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid #333' }}
+              aria-invalid={Boolean(errorCorreo)}
+              aria-describedby={errorCorreo ? 'login-correo-error' : undefined}
               required
             />
-            {errorCorreo && <small style={{ color: '#b30000', fontWeight: 'bold', display: 'block' }}>{errorCorreo}</small>}
+            {errorCorreo && (
+              <small id="login-correo-error" className="text-danger fw-bold d-block" role="alert">
+                {errorCorreo}
+              </small>
+            )}
           </div>
 
-          <div style={{ marginBottom: '16px' }}>
-            <label style={{ display: 'block', fontWeight: 'bold', fontSize: '14px', marginBottom: '4px' }}>
+          <div className="mb-3">
+            <label htmlFor="login-password" className="form-label fw-bold small mb-1">
               Contraseña
             </label>
             <input
+              id="login-password"
+              name="password"
               type="password"
+              autoComplete="current-password"
+              className={`form-control ${errorPassword ? 'is-invalid' : ''}`}
               value={password}
               onChange={handlePasswordChange}
               placeholder="••••••••"
-              style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid #333' }}
+              aria-invalid={Boolean(errorPassword)}
+              aria-describedby={errorPassword ? 'login-password-error' : undefined}
               required
             />
-            {errorPassword && <small style={{ color: '#b30000', fontWeight: 'bold', display: 'block' }}>{errorPassword}</small>}
+            {errorPassword && (
+              <small id="login-password-error" className="text-danger fw-bold d-block" role="alert">
+                {errorPassword}
+              </small>
+            )}
           </div>
 
-          <div style={{ display: 'flex', gap: '10px', justifyContent: 'center' }}>
+          <div className="d-flex gap-2 justify-content-center">
             <button
               type="submit"
               disabled={cargando}
-              className="boton"
-              style={{ backgroundColor: '#0508a8', color: '#fff', padding: '8px 18px', borderRadius: '20px', border: 'none', cursor: 'pointer', fontWeight: 'bold' }}
+              className="btn text-white px-4"
+              style={{ backgroundColor: '#0508a8', borderRadius: '20px' }}
             >
               {cargando ? 'Ingresando...' : 'Ingresar'}
             </button>
             {onCancelar && (
-              <button type="button" onClick={onCancelar} style={{ backgroundColor: '#fff', color: '#333', padding: '8px 18px', borderRadius: '20px', border: '1px solid #666', cursor: 'pointer' }}>
+              <button type="button" onClick={onCancelar} className="btn btn-outline-secondary" style={{ borderRadius: '20px' }}>
                 Continuar como invitado
               </button>
             )}

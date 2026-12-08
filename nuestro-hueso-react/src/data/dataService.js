@@ -1,6 +1,14 @@
-const API_USUARIOS = 'http://localhost:8081/api/v1';
-const API_PRODUCTOS = 'http://localhost:8082/api/v1';
-const API_VENTAS = 'http://localhost:8083/api/v1';
+const API_USUARIOS = import.meta.env?.VITE_API_USUARIOS || 'http://localhost:8081/api/v1';
+const API_PRODUCTOS = import.meta.env?.VITE_API_PRODUCTOS || 'http://localhost:8082/api/v1';
+const API_VENTAS = import.meta.env?.VITE_API_VENTAS || 'http://localhost:8083/api/v1';
+
+export const EVENTO_SESION = 'nuestro-hueso:sesion';
+
+function notificarSesion() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(EVENTO_SESION));
+  }
+}
 
 const PRODUCTOS_RESPALDO = [
   { id: 1, codigo: 'GAT-001', nombre: 'Arena Sanitaria Gato 5kg', categoria: 'Gatos', categoriaId: 1, precio: 8990, stock: 15, stockCritico: 4, oferta: false, precioOferta: 8990, descripcion: 'Arena aglomerante de alta absorción y control de olores.', imagen: '/img/arena.png' },
@@ -120,6 +128,7 @@ export const dataService = {
       if (rolRaw === 'ADMIN') {
         sessionStorage.setItem('adminActivo', JSON.stringify(usuarioNormalizado));
       }
+      notificarSesion();
 
       return { ok: true, usuario: usuarioNormalizado };
     } catch {
@@ -170,6 +179,7 @@ export const dataService = {
       };
 
       sessionStorage.setItem('usuarioActivo', JSON.stringify(usuarioNormalizado));
+      notificarSesion();
       return { ok: true, usuario: usuarioNormalizado };
     } catch {
       return { ok: false, error: 'No se pudo conectar con ms-usuarios (puerto 8081).' };
@@ -185,8 +195,25 @@ export const dataService = {
   },
 
   getUsuarioActivo() {
-    const guardado = sessionStorage.getItem('usuarioActivo') || sessionStorage.getItem('adminActivo');
-    return guardado ? JSON.parse(guardado) : null;
+    try {
+      const guardado = sessionStorage.getItem('usuarioActivo') || sessionStorage.getItem('adminActivo');
+      return guardado ? JSON.parse(guardado) : null;
+    } catch {
+      return null;
+    }
+  },
+
+  estaAutenticado() {
+    return Boolean(this.getUsuarioActivo() && sessionStorage.getItem('accessToken'));
+  },
+
+  esAdmin() {
+    return this.getUsuarioActivo()?.rol === 'Administrador';
+  },
+
+  esVendedor() {
+    const rol = this.getUsuarioActivo()?.rol;
+    return rol === 'Administrador' || rol === 'Vendedor';
   },
 
   logoutCliente() {
@@ -194,6 +221,7 @@ export const dataService = {
     sessionStorage.removeItem('refreshToken');
     sessionStorage.removeItem('usuarioActivo');
     sessionStorage.removeItem('adminActivo');
+    notificarSesion();
   },
 
   async sincronizarProductos() {
